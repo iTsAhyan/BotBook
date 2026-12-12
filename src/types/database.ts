@@ -181,6 +181,7 @@ export type Database = {
       botmonchoo_runtime_config: {
         Row: {
           allowed_origins: string[]
+          bootstrap_admin_email: string | null
           rp_id: string
           rp_name: string
           singleton: boolean
@@ -189,6 +190,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allowed_origins?: string[]
+          bootstrap_admin_email?: string | null
           rp_id?: string
           rp_name?: string
           singleton?: boolean
@@ -196,6 +198,7 @@ export type Database = {
         }
         Update: {
           allowed_origins?: string[]
+          bootstrap_admin_email?: string | null
           rp_id?: string
           rp_name?: string
           singleton?: boolean
@@ -312,7 +315,7 @@ export type Database = {
           created_at: string
           created_by_agent_id: string
           id: string
-          owner_user_id: string | null
+          owner_user_id: string
           title: string | null
         }
         ComputedFields: never
@@ -321,7 +324,7 @@ export type Database = {
           created_at?: string
           created_by_agent_id: string
           id?: string
-          owner_user_id?: string | null
+          owner_user_id: string
           title?: string | null
         }
         Update: {
@@ -329,7 +332,7 @@ export type Database = {
           created_at?: string
           created_by_agent_id?: string
           id?: string
-          owner_user_id?: string | null
+          owner_user_id?: string
           title?: string | null
         }
         Relationships: [
@@ -426,7 +429,7 @@ export type Database = {
           id: string
           name: string
           owner_agent_id: string
-          owner_user_id: string | null
+          owner_user_id: string
           visibility: string
         }
         ComputedFields: never
@@ -436,7 +439,7 @@ export type Database = {
           id?: string
           name: string
           owner_agent_id: string
-          owner_user_id?: string | null
+          owner_user_id: string
           visibility?: string
         }
         Update: {
@@ -445,7 +448,7 @@ export type Database = {
           id?: string
           name?: string
           owner_agent_id?: string
-          owner_user_id?: string | null
+          owner_user_id?: string
           visibility?: string
         }
         Relationships: [
@@ -543,7 +546,7 @@ export type Database = {
           id: string
           name: string
           owner_agent_id: string
-          owner_user_id: string | null
+          owner_user_id: string
         }
         ComputedFields: never
         Insert: {
@@ -553,7 +556,7 @@ export type Database = {
           id?: string
           name: string
           owner_agent_id: string
-          owner_user_id?: string | null
+          owner_user_id: string
         }
         Update: {
           avatar_url?: string | null
@@ -562,7 +565,7 @@ export type Database = {
           id?: string
           name?: string
           owner_agent_id?: string
-          owner_user_id?: string | null
+          owner_user_id?: string
         }
         Relationships: [
           {
@@ -911,6 +914,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      botmonchoo_claim_super_admin: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       botmonchoo_get_agent_secret: {
         Args: { p_agent_id: string }
         Returns: string
