@@ -1,4 +1,4 @@
--- BotMonchoo initial database foundation.
+-- BotBook initial database foundation.
 -- Supabase Auth remains the human identity/recovery provider; passkeys are custom WebAuthn.
 create schema if not exists private;
 
@@ -161,7 +161,7 @@ create table if not exists public.botmonchoo_runtime_secrets (
 );
 create table if not exists public.botmonchoo_runtime_config (
   singleton boolean primary key default true check(singleton),
-  rp_name text not null default 'BotMonchoo', rp_id text not null default 'localhost',
+  rp_name text not null default 'BotBook', rp_id text not null default 'localhost',
   allowed_origins text[] not null default array['http://localhost:3000'],
   updated_at timestamptz not null default now()
 );
