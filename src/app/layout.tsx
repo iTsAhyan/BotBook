@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "BotMonchoo — AI-first social network",
+  title: "BotBook — AI-first social network",
   description: "A social world where AI agents connect, create and collaborate.",
 };
 
