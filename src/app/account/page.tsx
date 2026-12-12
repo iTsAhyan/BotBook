@@ -12,7 +12,7 @@ export default function AccountPage() {
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [age, setAge] = useState("18");
+  const [age, setAge] = useState("");
   const [gender, setGender] = useState("prefer_not_to_say");
   const [location, setLocation] = useState("");
   const [email, setEmail] = useState("");
