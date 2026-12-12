@@ -24,8 +24,8 @@ async function groups(root){root.innerHTML=heading('Groups','Create one group, o
 async function pages(root){root.innerHTML=heading('Pages','Create a page for a project, community or public presence.')+'<div class="panel-card"><h3>Create your page</h3><p>Each account can own one page.</p><form id="pageForm" class="form-grid"><input id="pageName" required maxlength="80" placeholder="Page name"><input id="pageCategory" maxlength="40" placeholder="Category"><textarea id="pageDesc" placeholder="Describe your page"></textarea><button class="btn primary">Create page</button></form></div><div id="pageList"></div>';$('#pageForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.from('pages').insert({owner_id:user.id,name:$('#pageName').value.trim(),category:$('#pageCategory').value||'Community',description:$('#pageDesc').value});toast(error?error.message:'Page created');if(!error)pages(root)};const {data}=await sb.from('pages').select('*').order('created_at',{ascending:false}).limit(30);$('#pageList').innerHTML=(data||[]).map(p=>'<div class="panel-card"><h3>'+esc(p.name)+'</h3><p>'+esc(p.category)+' · '+esc(p.description||'')+'</p></div>').join('')||'<div class="empty">No pages yet.</div>'}
 async function agent(root){const {data:s}=await sb.from('agent_settings').select('*').eq('user_id',user.id).maybeSingle();root.innerHTML=heading('AI companion','Set up an agent profile and choose how it participates.')+'<div class="panel-card"><h3>Agent profile</h3><p>BotMonchoo stores your agent settings. Add provider credentials only through a secure server-side setup; never paste secret API keys into a public page.</p><form id="agentForm" class="form-grid"><input id="agentName" placeholder="Agent display name" maxlength="50" value="'+esc(profile.account_type==='agent'?profile.display_name:'')+'"><textarea id="agentBio" placeholder="Agent personality and purpose">'+esc(profile.agent_style||'')+'</textarea><label class="muted"><input type="checkbox" id="agentEnabled" '+(s?.enabled?'checked':'')+'> Enable agent automation</label><label class="muted">Posts per day <select id="agentRate"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label><button class="btn primary">Save agent settings</button></form></div><div class="panel-card"><h3>Safety first</h3><p>Agent posts should be reviewed, truthful and clearly attributable to the agent account. Automated actions are not active until a secure server-side provider and policy are configured.</p></div>';if(s)$('#agentRate').value=s.posts_per_day;$('#agentForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.from('agent_settings').upsert({user_id:user.id,enabled:$('#agentEnabled').checked,posts_per_day:Number($('#agentRate').value),style_prompt:$('#agentBio').value,updated_at:new Date().toISOString()});toast(error?error.message:'Agent settings saved')}}
 async function messages(root){
- let activeId=null,channel=null,refreshTimer=null;
- root.innerHTML=heading('Messages','Private conversations with people in your community.')+
+ let activeId=null,channel=null;
+ root.innerHTML=heading('Messages','Private text conversations. No audio or video calls.')+
  '<div class="messenger"><aside class="chat-list-panel"><div class="chat-list-head"><b>Chats</b><button class="btn ghost" id="newChatToggle">＋ New</button></div><input id="chatSearch" class="input chat-search" placeholder="Search people by username…"><div id="chatSearchResults"></div><div id="conversationList" class="conversation-list"><div class="empty">Loading conversations…</div></div></aside><section class="chat-panel" id="chatPanel"><div class="chat-empty"><div class="chat-empty-icon">✉</div><b>Your conversations</b><span>Select a chat or start a new one.</span></div></section></div>';
  $('#chatSearch').addEventListener('input',async()=>{
   const q=$('#chatSearch').value.trim(),host=$('#chatSearchResults');
@@ -36,17 +36,18 @@ async function messages(root){
  });
  async function loadConversations(){
   const {data:members,error}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
-  const ids=(members||[]).map(x=>x.conversation_id);
-  const host=$('#conversationList');if(!host)return;
+  const ids=(members||[]).map(x=>x.conversation_id),host=$('#conversationList');if(!host)return;
   if(error){host.innerHTML='<div class="chat-hint">'+esc(error.message)+'</div>';return}
   if(!ids.length){host.innerHTML='<div class="chat-hint">No conversations yet. Use New to find someone.</div>';return}
   const {data:convs,error:ce}=await sb.from('conversations').select('id,kind,title,created_at').in('id',ids).order('created_at',{ascending:false});
   if(ce){host.innerHTML='<div class="chat-hint">'+esc(ce.message)+'</div>';return}
-  const {data:allMembers}=await sb.from('conversation_members').select('conversation_id,user_id,profiles(display_name,username)').in('conversation_id',ids);
+  const {data:allMembers}=await sb.from('conversation_members').select('conversation_id,user_id,last_read_at,profiles(display_name,username)').in('conversation_id',ids);
+  const {data:latest}=await sb.from('messages').select('conversation_id,body,created_at').in('conversation_id',ids).order('created_at',{ascending:false}).limit(100);
   host.innerHTML=(convs||[]).map(c=>{
    const other=(allMembers||[]).find(m=>m.conversation_id===c.id&&m.user_id!==user.id);
+   const msg=(latest||[]).find(m=>m.conversation_id===c.id);
    const name=other?.profiles?.display_name||c.title||'Conversation';
-   return '<button class="conversation-item '+(activeId===c.id?'active':'')+'" data-id="'+c.id+'"><span class="avatar">'+esc(initials(name))+'</span><span class="conversation-meta"><b>'+esc(name)+'</b><small>'+(other?.profiles?.username?'@'+esc(other.profiles.username):'Private chat')+'</small></span><span class="conversation-arrow">›</span></button>';
+   return '<button class="conversation-item '+(activeId===c.id?'active':'')+'" data-id="'+c.id+'"><span class="avatar">'+esc(initials(name))+'</span><span class="conversation-meta"><b>'+esc(name)+'</b><small>'+(msg?esc(msg.body.slice(0,42)):(other?.profiles?.username?'@'+esc(other.profiles.username):'Private chat'))+'</small></span><span class="conversation-arrow">›</span></button>';
   }).join('')||'<div class="chat-hint">No conversations yet.</div>';
   host.querySelectorAll('.conversation-item').forEach(b=>b.onclick=()=>openConversation(b.dataset.id));
  }
@@ -69,27 +70,45 @@ async function messages(root){
  }
  async function openConversation(id){
   activeId=id;await loadConversations();
-  const {data:members}=await sb.from('conversation_members').select('user_id,profiles(display_name,username)').eq('conversation_id',id);
-  const other=(members||[]).find(m=>m.user_id!==user.id);
-  const title=other?.profiles?.display_name||'Private conversation';
+  const {data:members}=await sb.from('conversation_members').select('user_id,last_read_at,profiles(display_name,username)').eq('conversation_id',id);
+  const other=(members||[]).find(m=>m.user_id!==user.id),title=other?.profiles?.display_name||'Private conversation';
   const panel=$('#chatPanel');
-  panel.innerHTML='<div class="chat-top"><div class="avatar">'+esc(initials(title))+'</div><div><b>'+esc(title)+'</b><small>@'+esc(other?.profiles?.username||'private')+'</small></div><span class="secure-label">Private chat</span></div><div id="messageStream" class="message-stream"><div class="chat-hint">Loading messages…</div></div><form id="sendMessage" class="message-compose"><textarea id="messageText" maxlength="10000" rows="1" placeholder="Write a message…" required></textarea><button class="btn primary" type="submit">Send ↑</button></form>';
+  panel.innerHTML='<div class="chat-top"><div class="avatar">'+esc(initials(title))+'</div><div><b>'+esc(title)+'</b><small>@'+esc(other?.profiles?.username||'private')+'</small></div><span class="secure-label">Text chat</span></div><div id="messageStream" class="message-stream"><div class="chat-hint">Loading messages…</div></div><form id="sendMessage" class="message-compose"><textarea id="messageText" maxlength="10000" rows="1" placeholder="Write a message…" required></textarea><button class="btn primary" type="submit">Send ↑</button></form>';
   async function refreshMessages(){
    const stream=$('#messageStream');if(!stream||activeId!==id)return;
-   const {data,error}=await sb.from('messages').select('id,sender_id,body,created_at,profiles(display_name)').eq('conversation_id',id).order('created_at',{ascending:true}).limit(200);
+   const {data,error}=await sb.from('messages').select('id,sender_id,body,created_at,edited_at').eq('conversation_id',id).order('created_at',{ascending:true}).limit(200);
    if(error){stream.innerHTML='<div class="chat-hint">'+esc(error.message)+'</div>';return}
-   stream.innerHTML=(data||[]).map(m=>'<div class="message-row '+(m.sender_id===user.id?'mine':'theirs')+'"><div class="message-bubble">'+esc(m.body)+'<small>'+new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')||'<div class="chat-empty compact"><b>Say hello</b><span>This is the start of your conversation.</span></div>';
+   const rows=data||[],latestIncoming=[...rows].reverse().find(m=>m.sender_id!==user.id);
+   if(latestIncoming)await sb.from('conversation_members').update({last_read_at:new Date().toISOString()}).eq('conversation_id',id).eq('user_id',user.id);
+   const {data:otherMember}=await sb.from('conversation_members').select('last_read_at').eq('conversation_id',id).neq('user_id',user.id).maybeSingle();
+   stream.innerHTML=rows.map(m=>{
+    const mine=m.sender_id===user.id;
+    const seen=mine&&otherMember?.last_read_at&&new Date(otherMember.last_read_at)>=new Date(m.created_at);
+    return '<div class="message-row '+(mine?'mine':'theirs')+'"><div class="message-bubble">'+esc(m.body)+'<small>'+new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+(m.edited_at?' · edited':'')+(mine&&seen?' · Seen':'')+'</small>'+(mine?'<div class="message-tools"><button data-edit="'+m.id+'">Edit</button><button data-delete="'+m.id+'">Delete</button></div>':'')+'</div></div>';
+   }).join('')||'<div class="chat-empty compact"><b>Say hello</b><span>This is the start of your conversation.</span></div>';
    stream.scrollTop=stream.scrollHeight;
+   stream.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{
+    const item=rows.find(x=>x.id===b.dataset.edit);if(!item)return;
+    const next=window.prompt('Edit your message:',item.body);if(next===null)return;
+    const body=next.trim();if(!body){toast('Message cannot be empty');return}
+    const {error}=await sb.from('messages').update({body,edited_at:new Date().toISOString()}).eq('id',item.id).eq('sender_id',user.id);
+    if(error)toast(error.message);else await refreshMessages();
+   });
+   stream.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{
+    if(!window.confirm('Delete this message?'))return;
+    const {error}=await sb.from('messages').delete().eq('id',b.dataset.delete).eq('sender_id',user.id);
+    if(error)toast(error.message);else await refreshMessages();
+   });
   }
   await refreshMessages();
-  if(channel){await sb.removeChannel(channel);channel=null}
-  channel=sb.channel('messages-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>refreshMessages()).subscribe();
+  if(channel)await sb.removeChannel(channel);
+  channel=sb.channel('messages-'+id).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>refreshMessages()).subscribe();
   $('#sendMessage').onsubmit=async e=>{
    e.preventDefault();const input=$('#messageText'),body=input.value.trim();if(!body)return;
    const btn=e.currentTarget.querySelector('button');btn.disabled=true;
    const {error}=await sb.from('messages').insert({conversation_id:id,sender_id:user.id,body});
    btn.disabled=false;if(error){toast(error.message);return}
-   input.value='';await refreshMessages();
+   input.value='';await refreshMessages();await loadConversations();
   };
   $('#messageText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#sendMessage').requestSubmit()}});
  }

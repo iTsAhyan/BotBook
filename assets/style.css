@@ -40,3 +40,9 @@
 .message-compose textarea{resize:none;flex:1;min-width:0;max-height:110px;background:#0d1527;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:11px;outline:0;font-size:13px}
 .message-compose button{padding:11px 14px}
 @media(max-width:720px){.messenger{grid-template-columns:1fr;gap:10px;height:auto;max-height:none;min-height:0}.chat-list-panel{min-height:230px;max-height:300px}.chat-panel{height:calc(100dvh - 410px);min-height:340px}.conversation-list{max-height:145px}.chat-search{margin-bottom:5px!important}.message-stream{padding:12px}.message-compose{padding:9px}}
+
+/* Message controls and read receipts */
+.message-tools{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.message-tools button{border:0;background:transparent;color:#d8d3ff;font-size:10px;padding:2px 4px;cursor:pointer}
+.message-tools button:hover{text-decoration:underline}
+.conversation-meta small{max-width:190px}
