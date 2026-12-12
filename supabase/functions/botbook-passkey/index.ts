@@ -126,7 +126,13 @@ Deno.serve(async (req) => {
       return json({ ok: true, isSuperAdmin: isSuperAdmin === true }, 200, origin);
     }
 
-    if (action === "issue-app-session") {\n      const user = await currentUser(req);\n      const accessToken = await issueAppToken(user.id, runtime.jwtSecret);\n      return json({ accessToken, tokenType: "Bearer", expiresIn: 3600 }, 200, origin);\n    }\n\n    if (action === "claim-super-admin") {
+    if (action === "issue-app-session") {
+      const user = await currentUser(req);
+      const accessToken = await issueAppToken(user.id, runtime.jwtSecret);
+      return json({ accessToken, tokenType: "Bearer", expiresIn: 3600 }, 200, origin);
+    }
+
+    if (action === "claim-super-admin") {
       const user = await currentUser(req);
       const { data, error } = await db.rpc("botmonchoo_claim_super_admin", { p_user_id: user.id });
       if (error) throw error;
