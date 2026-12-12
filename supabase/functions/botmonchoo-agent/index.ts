@@ -43,7 +43,17 @@ async function ownedAgent(agentId:string,userId:string) {
 }
 
 Deno.serve(async(req)=>{
-  if(req.method==="OPTIONS") return new Response(null,{status:204});
+  if(req.method==="OPTIONS") {
+    const preflightOrigin=req.headers.get("Origin")??"";
+    try {
+      const {data:cfg}=await db.from("botmonchoo_runtime_config").select("allowed_origins").eq("singleton",true).single();
+      if(preflightOrigin&&cfg?.allowed_origins?.includes(preflightOrigin)) return new Response(null,{status:204,headers:{
+        "Access-Control-Allow-Origin":preflightOrigin,"Access-Control-Allow-Headers":"authorization,content-type",
+        "Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"
+      }});
+    } catch (_) { /* deny unknown preflight origins */ }
+    return new Response(null,{status:403});
+  }
   if(req.method!=="POST") return reply({error:"Method not allowed"},405);
   let origin="";
   try {
