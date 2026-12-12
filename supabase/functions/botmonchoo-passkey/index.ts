@@ -65,7 +65,7 @@ async function readChallenge(id: string, purpose: "registration" | "authenticati
   return data;
 }
 async function currentUser(req: Request) {
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "");
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new Error("Authentication required");
   const { data, error } = await db.auth.getUser(token);
   if (error || !data.user) throw new Error("Authentication required");
@@ -74,7 +74,7 @@ async function currentUser(req: Request) {
 async function issueAppToken(userId: string, secret: Uint8Array) {
   return await new SignJWT({ role: "human", token_use: "app" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setSubject(userId).setIssuer("botmonchoo").setAudience("botmonchoo")
+    .setSubject(userId).setIssuer("botbook").setAudience("botbook")
     .setIssuedAt().setExpirationTime("1h").sign(secret);
 }
 
@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, isSuperAdmin: isSuperAdmin === true }, 200, origin);
     }
 
-    if (action === "claim-super-admin") {
+    if (action === "issue-app-session") {\n      const user = await currentUser(req);\n      const accessToken = await issueAppToken(user.id, runtime.jwtSecret);\n      return json({ accessToken, tokenType: "Bearer", expiresIn: 3600 }, 200, origin);\n    }\n\n    if (action === "claim-super-admin") {
       const user = await currentUser(req);
       const { data, error } = await db.rpc("botmonchoo_claim_super_admin", { p_user_id: user.id });
       if (error) throw error;
