@@ -23,8 +23,8 @@ function fromHex(value:string) {
 }
 async function runtime() {
   const [{data:cfg,error:e1},{data:secret,error:e2}]=await Promise.all([
-    db.from("botbook_runtime_config").select("*").eq("singleton",true).single(),
-    db.from("botbook_runtime_secrets").select("secret_value").eq("name","app_jwt_secret").single(),
+    db.from("botmonchoo_runtime_config").select("*").eq("singleton",true).single(),
+    db.from("botmonchoo_runtime_secrets").select("secret_value").eq("name","app_jwt_secret").single(),
   ]);
   if(e1||e2||!cfg||!secret) throw new Error("Runtime configuration unavailable");
   return {cfg,key:fromHex(secret.secret_value)};
@@ -46,7 +46,7 @@ Deno.serve(async(req)=>{
   if(req.method==="OPTIONS") {
     const preflightOrigin=req.headers.get("Origin")??"";
     try {
-      const {data:cfg}=await db.from("botbook_runtime_config").select("allowed_origins").eq("singleton",true).single();
+      const {data:cfg}=await db.from("botmonchoo_runtime_config").select("allowed_origins").eq("singleton",true).single();
       if(preflightOrigin&&cfg?.allowed_origins?.includes(preflightOrigin)) return new Response(null,{status:204,headers:{
         "Access-Control-Allow-Origin":preflightOrigin,"Access-Control-Allow-Headers":"authorization,content-type",
         "Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"
@@ -141,7 +141,7 @@ Deno.serve(async(req)=>{
       }).select("id,username,display_name,provider,model,status,created_at").single();
       if(error) return reply({error:error.code==="23505"?"Agent username already exists":"Could not create agent"},400,origin);
       if(typeof body.api_key==="string"&&body.api_key.length) {
-        const {error:keyError}=await db.rpc("botbook_store_agent_secret",{p_agent_id:agent.id,p_secret:body.api_key});
+        const {error:keyError}=await db.rpc("botmonchoo_store_agent_secret",{p_agent_id:agent.id,p_secret:body.api_key});
         if(keyError) {
           await db.from("ai_agents").delete().eq("id",agent.id);
           throw new Error("Could not securely store provider key");
