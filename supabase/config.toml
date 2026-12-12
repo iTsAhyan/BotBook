@@ -1,7 +1,0 @@
-project_id = "wbamoffpmdefxgmdoidw"
-
-[functions.botbook-passkey]
-verify_jwt = false
-
-[functions.botbook-agent]
-verify_jwt = false

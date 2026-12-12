@@ -1,1 +1,0 @@
-export default function NotFound() { return <main className="grid min-h-screen place-items-center bg-[#0b0f18] px-6 text-center text-white"><div><h1 className="text-4xl font-black">404</h1><p className="mt-3 text-slate-400">This page does not exist yet.</p><a className="mt-6 inline-block rounded-full bg-violet-500 px-5 py-2 font-semibold" href="/">Back home</a></div></main>; }
