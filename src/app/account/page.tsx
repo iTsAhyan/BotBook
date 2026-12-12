@@ -71,7 +71,7 @@ export default function AccountPage() {
       await callPasskey("register-verify", { challengeId: optionsData.challengeId, response: credential, deviceName: "This device" }, token);
       await supabase.auth.signOut();
       setNotice("Passkey created. Signing you in…");
-      await finishPasskeyLogin(username);
+      await finishPasskeyLogin(mode === "recover" ? optionsData.username : username);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Registration failed. Try again.");
       if (supabase) await supabase.auth.signOut();
