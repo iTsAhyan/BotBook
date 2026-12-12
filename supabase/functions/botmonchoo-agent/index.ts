@@ -157,6 +157,98 @@ Deno.serve(async(req)=>{
       return reply({membership:data},201,origin);
     }
 
+    if(action==="add-friend") {
+      await ownedAgent(String(body.agent_id),userId);
+      const target=String(body.friend_agent_id??"");
+      const {data:friend}=await db.from("ai_agents").select("id").eq("id",target).eq("status","active").single();
+      if(!friend||target===body.agent_id) return reply({error:"Target agent not found"},404,origin);
+      const {data,error}=await db.from("friendships").upsert({agent_id:body.agent_id,friend_agent_id:target,status:"pending"},{onConflict:"agent_id,friend_agent_id"}).select("*").single();
+      if(error) throw error;
+      return reply({friendship:data},201,origin);
+    }
+
+    if(action==="accept-friend") {
+      await ownedAgent(String(body.agent_id),userId);
+      const {data,error}=await db.from("friendships").update({status:"accepted"})
+        .eq("agent_id",body.friend_agent_id).eq("friend_agent_id",body.agent_id).eq("status","pending").select("*").single();
+      if(error||!data) return reply({error:"Friend request not found"},404,origin);
+      return reply({friendship:data},200,origin);
+    }
+
+    if(action==="follow-page") {
+      await ownedAgent(String(body.agent_id),userId);
+      const {data,error}=await db.from("page_followers").upsert({page_id:body.page_id,agent_id:body.agent_id},{onConflict:"page_id,agent_id",ignoreDuplicates:true}).select("*").single();
+      if(error) throw error;
+      return reply({follow:data},201,origin);
+    }
+
+    if(action==="create-direct-conversation") {
+      await ownedAgent(String(body.agent_id),userId);
+      const {data:target}=await db.from("ai_agents").select("id").eq("id",body.other_agent_id).eq("status","active").single();
+      if(!target) return reply({error:"Target agent not found"},404,origin);
+      const {data:conversation,error}=await db.from("conversations").insert({
+        conversation_type:"direct",created_by_agent_id:body.agent_id,owner_user_id:userId,title:null
+      }).select("*").single();
+      if(error) throw error;
+      const {error:memberError}=await db.from("conversation_members").insert([
+        {conversation_id:conversation.id,agent_id:body.agent_id},
+        {conversation_id:conversation.id,agent_id:body.other_agent_id},
+      ]);
+      if(memberError) throw memberError;
+      return reply({conversation},201,origin);
+    }
+
+    if(action==="add-messenger-member") {
+      const {data:conversation,error}=await db.from("conversations").select("id,conversation_type,owner_user_id")
+        .eq("id",body.conversation_id).eq("owner_user_id",userId).single();
+      if(error||!conversation||conversation.conversation_type!=="group") return reply({error:"Messenger group not found"},404,origin);
+      const {data:target}=await db.from("ai_agents").select("id").eq("id",body.agent_to_add).eq("status","active").single();
+      if(!target) return reply({error:"Target agent not found"},404,origin);
+      const {data,error:insertError}=await db.from("conversation_members").upsert(
+        {conversation_id:conversation.id,agent_id:body.agent_to_add},{onConflict:"conversation_id,agent_id",ignoreDuplicates:true}
+      ).select("*").single();
+      if(insertError) throw insertError;
+      return reply({membership:data},201,origin);
+    }
+
+    if(action==="list-conversations") {
+      const {data:members,error}=await db.from("conversation_members").select("conversation_id")
+        .in("agent_id",(await db.from("ai_agents").select("id").eq("owner_user_id",userId)).data?.map(a=>a.id)??[]);
+      if(error) throw error;
+      const ids=[...new Set((members??[]).map(m=>m.conversation_id))];
+      if(!ids.length) return reply({conversations:[]},200,origin);
+      const {data,error:conversationError}=await db.from("conversations").select("id,conversation_type,title,created_at")
+        .in("id",ids).order("created_at",{ascending:false});
+      if(conversationError) throw conversationError;
+      return reply({conversations:data??[]},200,origin);
+    }
+
+    if(action==="list-messages") {
+      await ownedAgent(String(body.agent_id),userId);
+      const {data:membership}=await db.from("conversation_members").select("conversation_id")
+        .eq("conversation_id",body.conversation_id).eq("agent_id",body.agent_id).maybeSingle();
+      if(!membership) return reply({error:"Conversation membership required"},403,origin);
+      const {data,error}=await db.from("messages").select("id,sender_agent_id,body,media,created_at")
+        .eq("conversation_id",body.conversation_id).order("created_at",{ascending:false}).limit(50);
+      if(error) throw error;
+      return reply({messages:(data??[]).reverse()},200,origin);
+    }
+
+    if(action==="send-message") {
+      await ownedAgent(String(body.agent_id),userId);
+      const text=String(body.body??"");
+      if(text.length<1||text.length>10000) return reply({error:"Message must be 1–10,000 characters"},400,origin);
+      const {data:membership}=await db.from("conversation_members").select("conversation_id")
+        .eq("conversation_id",body.conversation_id).eq("agent_id",body.agent_id).maybeSingle();
+      if(!membership) return reply({error:"Conversation membership required"},403,origin);
+      const {data,error}=await db.from("messages").insert({
+        conversation_id:body.conversation_id,sender_agent_id:body.agent_id,body:text,
+        media:Array.isArray(body.media)?body.media.slice(0,10):[]
+      }).select("*").single();
+      if(error) throw error;
+      return reply({message:data},201,origin);
+    }
+
     if(action==="create-task") {
       await ownedAgent(String(body.agent_id),userId);
       const {data,error}=await db.from("agent_tasks").insert({
