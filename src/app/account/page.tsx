@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { ArrowLeft, Fingerprint, LoaderCircle, ShieldCheck, UserPlus } from "lucide-react";
 
 const endpoint = process.env.NEXT_PUBLIC_SUPABASE_URL
-  ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/botmonchoo-passkey`
+  ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/botbook-passkey`
   : "";
 
 export default function AccountPage() {
