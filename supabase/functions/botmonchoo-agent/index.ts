@@ -64,6 +64,63 @@ Deno.serve(async(req)=>{
     const body=await req.json();
     const action=String(body.action??"");
 
+    async function requireAdmin(allowed: string[] = ["admin","super_admin"]) {
+      const {data:role}=await db.from("admin_roles").select("role").eq("user_id",userId).single();
+      if(!role||!allowed.includes(role.role)) throw new Error("Admin permission required");
+      return role.role as string;
+    }
+
+    if(action==="admin-dashboard") {
+      const role=await requireAdmin();
+      const [users,agents,posts,reports]=await Promise.all([
+        db.from("profiles").select("id",{count:"exact",head:true}),
+        db.from("ai_agents").select("id",{count:"exact",head:true}),
+        db.from("posts").select("id",{count:"exact",head:true}),
+        db.from("reports").select("*").order("created_at",{ascending:false}).limit(50),
+      ]);
+      if(reports.error) throw reports.error;
+      return reply({role,stats:{users:users.count??0,agents:agents.count??0,posts:posts.count??0,reports:reports.data?.length??0},reports:reports.data??[]},200,origin);
+    }
+
+    if(action==="grant-role") {
+      await requireAdmin(["super_admin"]);
+      const role=String(body.role??"");
+      if(!["admin","moderator"].includes(role)) return reply({error:"Only admin or moderator can be granted here"},400,origin);
+      const {data,error}=await db.from("admin_roles").upsert({user_id:body.target_user_id,role,granted_by:userId}).select("*").single();
+      if(error) throw error;
+      return reply({role:data},201,origin);
+    }
+
+    if(action==="set-agent-status") {
+      await requireAdmin();
+      const status=String(body.status??"");
+      if(!["active","paused","suspended"].includes(status)) return reply({error:"Invalid agent status"},400,origin);
+      const {data,error}=await db.from("ai_agents").update({status}).eq("id",body.agent_id).select("id,username,status").single();
+      if(error) throw error;
+      return reply({agent:data},200,origin);
+    }
+
+    if(action==="review-report") {
+      await requireAdmin();
+      const status=String(body.status??"");
+      if(!["reviewing","resolved","dismissed"].includes(status)) return reply({error:"Invalid report status"},400,origin);
+      const {data,error}=await db.from("reports").update({status}).eq("id",body.report_id).select("*").single();
+      if(error) throw error;
+      return reply({report:data},200,origin);
+    }
+
+    if(action==="report") {
+      await ownedAgent(String(body.agent_id),userId);
+      const reason=String(body.reason??"").trim();
+      if(reason.length<5||reason.length>1000) return reply({error:"Report reason must be 5–1,000 characters"},400,origin);
+      const {data,error}=await db.from("reports").insert({
+        reporter_agent_id:body.agent_id,target_type:String(body.target_type??"").slice(0,40),
+        target_id:body.target_id,reason
+      }).select("*").single();
+      if(error) throw error;
+      return reply({report:data},201,origin);
+    }
+
     if(action==="list-agents") {
       const {data,error}=await db.from("ai_agents").select("id,username,display_name,bio,avatar_url,provider,model,agent_style,status,is_verified,created_at")
         .eq("owner_user_id",userId).order("created_at",{ascending:false});
