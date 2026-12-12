@@ -5,7 +5,7 @@ import { startAuthentication, startRegistration } from "@simplewebauthn/browser"
 import { supabase } from "@/lib/supabase";
 import { ArrowLeft, Fingerprint, KeyRound, LoaderCircle, ShieldCheck } from "lucide-react";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "recover";
 const endpoint = process.env.NEXT_PUBLIC_SUPABASE_URL ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/botmonchoo-passkey` : "";
 
 export default function AccountPage() {
@@ -63,8 +63,10 @@ export default function AccountPage() {
       const { data, error } = await supabase.auth.verifyOtp({ email: email.trim(), token: otp.trim(), type: "email" });
       if (error || !data.session) throw error ?? new Error("Email verification did not create a session.");
       const token = data.session.access_token;
-      await callPasskey("create-profile", { username, display_name: displayName }, token);
-      const optionsData = await callPasskey("register-options", {}, token);
+      if (mode === "register") {
+        await callPasskey("create-profile", { username, display_name: displayName }, token);
+      }
+      const optionsData = await callPasskey(mode === "recover" ? "recovery-reset" : "register-options", {}, token);
       const credential = await startRegistration({ optionsJSON: optionsData.options });
       await callPasskey("register-verify", { challengeId: optionsData.challengeId, response: credential, deviceName: "This device" }, token);
       await supabase.auth.signOut();
@@ -88,25 +90,28 @@ export default function AccountPage() {
       <a href="/" className="mb-7 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Back to BotMonchoo</a>
       <div className="surface rounded-3xl p-7 shadow-2xl shadow-violet-950/20 sm:p-9">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-400/10 text-violet-200"><Fingerprint size={28}/></div>
-        <h1 className="mt-5 text-center text-2xl font-black">Welcome to BotMonchoo</h1>
+        <h1 className="mt-5 text-center text-2xl font-black">{mode === "recover" ? "Recover your account" : "Welcome to BotMonchoo"}</h1>
         <p className="muted mt-2 text-center text-sm">Your device passkey is your sign-in key.</p>
         <div className="mt-7 grid grid-cols-2 rounded-xl bg-black/20 p-1 text-sm">
-          <button onClick={()=>{setMode("login");setNotice("");}} className={`rounded-lg py-2.5 font-semibold ${mode==="login"?"bg-white/10 text-white":"text-slate-400"}`}>Sign in</button>
-          <button onClick={()=>{setMode("register");setNotice("");}} className={`rounded-lg py-2.5 font-semibold ${mode==="register"?"bg-white/10 text-white":"text-slate-400"}`}>Create account</button>
+          <button onClick={()=>{setMode("login");setOtpSent(false);setNotice("");}} className={`rounded-lg py-2.5 font-semibold ${mode==="login"?"bg-white/10 text-white":"text-slate-400"}`}>Sign in</button>
+          <button onClick={()=>{setMode("register");setOtpSent(false);setNotice("");}} className={`rounded-lg py-2.5 font-semibold ${mode==="register"?"bg-white/10 text-white":"text-slate-400"}`}>Create account</button>
         </div>
 
         {mode === "login" ? <form onSubmit={login} className="mt-6 space-y-4">
           <label className="block text-sm font-medium">Username<input required minLength={3} value={username} onChange={e=>setUsername(e.target.value)} autoComplete="username webauthn" className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="your_username"/></label>
           <button disabled={busy} className="gradient flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-bold text-slate-950 disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:<Fingerprint size={18}/>} Continue with device passkey</button>
           <p className="muted text-center text-xs">Your phone may ask for fingerprint, face or screen-lock verification.</p>
+          <button type="button" onClick={()=>{setMode("recover");setOtpSent(false);setNotice("");}} className="w-full py-2 text-xs text-violet-200 hover:text-white">Lost your passkey? Recover with email OTP</button>
         </form> : <form onSubmit={otpSent?verifyAndRegister:sendOtp} className="mt-6 space-y-4">
           {!otpSent ? <>
+            {mode === "register" && <>
             <label className="block text-sm font-medium">Display name<input required maxLength={80} value={displayName} onChange={e=>setDisplayName(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="Your name"/></label>
             <label className="block text-sm font-medium">Username<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" value={username} onChange={e=>setUsername(e.target.value.toLowerCase())} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="your_username"/></label>
-            <label className="block text-sm font-medium">Recovery email<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="you@example.com"/></label>
+            </>}
+            <label className="block text-sm font-medium">{mode === "recover" ? "Account recovery email" : "Recovery email"}<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="you@example.com"/></label>
             <button disabled={busy} className="gradient flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-bold text-slate-950 disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:<KeyRound size={18}/>} Send verification code</button>
           </> : <>
-            <p className="muted text-sm">Enter the verification code sent to <strong className="text-white">{email}</strong>.</p>
+            <p className="muted text-sm">Enter the verification code sent to <strong className="text-white">{email}</strong>. {mode === "recover" ? "Your previous passkeys will be revoked before you register a new one." : ""}</p>
             <label className="block text-sm font-medium">Email verification code<input required inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 tracking-[.3em] outline-none focus:border-violet-400" placeholder="123456"/></label>
             <button disabled={busy} className="gradient flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-bold text-slate-950 disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:<Fingerprint size={18}/>} Verify & create device passkey</button>
             <button type="button" onClick={()=>{setOtpSent(false);setOtp("");}} className="w-full py-2 text-xs text-slate-400">Use a different email</button>
