@@ -15,3 +15,6 @@ Before production:
 - Add the verified owner account as the first Super Admin through a controlled bootstrap
 - Complete end-to-end browser testing and confirm the latest CI run
 - Remove the two unrelated legacy Edge Functions through Supabase Dashboard
+
+
+Production hostname selected: `https://botbook.is-a.dev`. Supabase WebAuthn RP ID and allowed origin have been configured for this hostname. Domain registration, DNS routing, hosting custom-domain attachment, and HTTPS activation remain external deployment steps.
