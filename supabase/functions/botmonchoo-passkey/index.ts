@@ -120,6 +120,26 @@ Deno.serve(async (req) => {
       return json({ ok: true }, 200, origin);
     }
 
+    if (action === "recovery-reset") {
+      const user = await currentUser(req);
+      const { data: profile } = await db.from("profiles").select("username,display_name").eq("id", user.id).single();
+      if (!profile) return json({ error: "Account profile not found" }, 404, origin);
+      // Verified email OTP proves recovery-channel ownership; revoke all prior passkeys first.
+      const { error: revokeError } = await db.from("passkey_credentials").delete().eq("user_id", user.id);
+      if (revokeError) throw revokeError;
+      const options = await generateRegistrationOptions({
+        rpName: runtime.cfg.rp_name,
+        rpID: runtime.cfg.rp_id,
+        userID: enc.encode(user.id),
+        userName: profile.username,
+        userDisplayName: profile.display_name,
+        attestationType: "none",
+        authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
+      });
+      const challengeId = await addChallenge(user.id, "registration", options.challenge);
+      return json({ options, challengeId }, 200, origin);
+    }
+
     if (action === "register-options") {
       const user = await currentUser(req);
       const { data: profile } = await db.from("profiles").select("username,display_name").eq("id", user.id).single();
