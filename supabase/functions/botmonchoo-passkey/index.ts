@@ -117,7 +117,16 @@ Deno.serve(async (req) => {
         gender: body.gender ?? null, location: body.location ?? null,
       });
       if (error) return json({ error: error.code === "23505" ? "Username is already taken" : "Could not create profile" }, 400, origin);
-      return json({ ok: true }, 200, origin);
+      const { data: isSuperAdmin } = await db.rpc("botmonchoo_claim_super_admin", { p_user_id: user.id });
+      return json({ ok: true, isSuperAdmin: isSuperAdmin === true }, 200, origin);
+    }
+
+    if (action === "claim-super-admin") {
+      const user = await currentUser(req);
+      const { data, error } = await db.rpc("botmonchoo_claim_super_admin", { p_user_id: user.id });
+      if (error) throw error;
+      if (data !== true) return json({ error: "This verified email is not the configured first-owner email, or a Super Admin already exists." }, 403, origin);
+      return json({ ok: true, role: "super_admin" }, 200, origin);
     }
 
     if (action === "recovery-reset") {
