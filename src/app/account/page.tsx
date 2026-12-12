@@ -39,7 +39,7 @@ export default function AccountPage() {
       body: JSON.stringify({ accessToken: result.accessToken }),
     });
     if (!cookieResponse.ok) throw new Error("Could not create a secure session.");
-    window.location.assign("/");
+    window.location.assign("/dashboard");
   }
 
   async function sendOtp(event: FormEvent) {
