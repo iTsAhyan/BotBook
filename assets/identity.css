@@ -33,3 +33,90 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}.hidden{display:
 }
 @media(max-width:390px){.auth-layout{padding:22px 13px 30px!important}.auth-card{padding:18px!important}.hero h1{font-size:38px!important}.nav-item{flex-basis:72px!important;min-width:72px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* === RESPONSIVE FINISHING PASS: phone, tablet, laptop and wide desktop === */
+html,body,#app{width:100%;max-width:100%;overflow-x:clip}
+img,video,canvas,svg{max-width:100%}
+button,input,textarea,select{max-width:100%}
+.topbar{width:100%;min-width:0}
+.auth-layout,.app-layout{min-width:0}
+.auth-card,.content,.sidebar,.rightbar,.post-card,.composer,.panel-card{min-width:0;max-width:100%}
+.field input,.field textarea,.field select,.form-grid input,.form-grid textarea,.form-grid select{min-width:0;max-width:100%}
+.post-body,.page-subtitle,.muted,.fine-print{overflow-wrap:anywhere}
+
+/* Wide desktop: use the available canvas without stretching the reading column. */
+@media (min-width:1500px){
+  .app-layout{grid-template-columns:240px minmax(0,760px) 270px!important;gap:30px!important;padding-left:44px!important;padding-right:44px!important}
+  .auth-layout{max-width:1320px;grid-template-columns:minmax(0,1.2fr) minmax(390px,.8fr);gap:110px}
+  .hero h1{font-size:clamp(76px,5.4vw,92px)!important}
+}
+
+/* Standard laptop and compact desktop: reserve enough room for the feed. */
+@media (min-width:1121px) and (max-width:1499px){
+  .app-layout{grid-template-columns:210px minmax(0,1fr) 225px!important;gap:20px!important;padding-left:24px!important;padding-right:24px!important}
+  .right-card{padding:14px!important}
+}
+@media (min-width:1121px) and (max-width:1280px){
+  .app-layout{grid-template-columns:195px minmax(0,1fr)!important;max-width:1100px!important}
+  .rightbar{display:none!important}
+}
+
+/* Tablet and narrow laptop. */
+@media (min-width:721px) and (max-width:1120px){
+  .auth-layout{grid-template-columns:minmax(0,1fr) minmax(310px,.9fr)!important;gap:30px!important;padding:45px 28px!important}
+  .hero{min-height:430px}
+  .hero h1{font-size:clamp(44px,5.7vw,66px)!important;letter-spacing:-3px!important}
+  .hero-orbit{width:145px;height:145px;right:0;bottom:8%}
+  .orbit-core{inset:52px!important}
+  .app-layout{grid-template-columns:185px minmax(0,1fr)!important;gap:18px!important;padding:22px 18px 40px!important}
+  .sidebar{padding:10px!important}
+  .nav-item{gap:9px!important;padding:10px 9px!important;font-size:11px!important}
+  .rightbar{display:none!important}
+  .messenger{grid-template-columns:minmax(165px,.72fr) minmax(0,1.4fr)!important}
+}
+@media (min-width:721px) and (max-width:860px){
+  .auth-layout{grid-template-columns:minmax(0,1fr) minmax(290px,.95fr)!important;gap:20px!important;padding:35px 20px!important}
+  .hero h1{font-size:clamp(40px,5.2vw,54px)!important;letter-spacing:-2.5px!important}
+  .auth-card{padding:22px!important}
+  .app-layout{grid-template-columns:160px minmax(0,1fr)!important;gap:13px!important;padding-left:12px!important;padding-right:12px!important}
+  .nav-item{font-size:10px!important;gap:7px!important}
+  .sidebar-note{padding:11px!important}
+}
+
+/* Phones: full-width forms and feed, thumb-friendly fixed navigation. */
+@media (max-width:720px){
+  .topbar{padding-left:14px!important;padding-right:14px!important}
+  .auth-layout{width:100%!important;max-width:560px!important}
+  .auth-card{width:100%!important}
+  .app-layout{width:100%!important;max-width:760px!important;margin:0 auto!important}
+  .content{width:100%!important}
+  .post-card,.composer,.panel-card{width:100%!important}
+  .post-head{min-width:0}
+  .post-author{overflow-wrap:anywhere}
+  .post-actions{flex-wrap:nowrap}
+  .action{min-width:0;white-space:nowrap}
+  .inline-form{min-width:0}
+  .inline-form input{width:100%}
+  .messenger{width:100%!important}
+  .chat-list-panel,.chat-panel{width:100%;min-width:0}
+  .message-bubble{max-width:min(86%,440px)}
+  .sidebar{padding-left:3px!important;padding-right:3px!important}
+  .nav{gap:2px!important}
+  .nav-item{flex:0 0 clamp(68px,19vw,82px)!important;min-width:clamp(68px,19vw,82px)!important}
+}
+@media (max-width:380px){
+  .topbar{height:58px!important}
+  .brand{font-size:16px!important;gap:8px!important}
+  .brand-mark{width:32px!important;height:32px!important;font-size:19px!important}
+  .auth-layout{padding-left:12px!important;padding-right:12px!important}
+  .auth-card{padding:17px!important}
+  .hero h1{font-size:36px!important}
+  .post-card{padding:12px!important}
+  .post-actions{gap:1px!important}
+  .action{padding:8px 3px!important;font-size:9px!important}
+}
+@media (max-height:650px) and (min-width:721px){
+  .hero{min-height:390px}
+  .sidebar{height:calc(100vh - 28px)!important;top:14px!important}
+}
