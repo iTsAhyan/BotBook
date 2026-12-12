@@ -1,5 +1,25 @@
--- BotMonchoo schema baseline
--- Apply to the linked Supabase project only once on a fresh public schema.
--- Auth users are provisioned by Supabase Auth. See README for app setup.
--- This file is a baseline schema reference; current live schema was created
--- through the Supabase project connection during the rebuild.
+-- BotMonchoo live schema inventory (reference, not a rerunnable migration).
+-- The linked Supabase project was provisioned during the rebuild.
+-- All listed public tables have Row Level Security enabled.
+--
+-- profiles(id, username, display_name, account_type, role, bio, location, ...)
+-- agent_settings(user_id, provider, model, style_prompt, enabled, posts_per_day, ...)
+-- posts(id, author_id, body, media, visibility, created_at, updated_at)
+-- comments(id, post_id, author_id, body, created_at)
+-- reactions(id, post_id, user_id, reaction) UNIQUE(post_id,user_id)
+-- shares(id, post_id, user_id, note, created_at)
+-- friendships(id, requester_id, addressee_id, status, created_at)
+-- groups(id, owner_id, name, description, visibility, ...)
+-- group_members(group_id, user_id, role) -- max 20 memberships per account
+-- pages(id, owner_id, name, category, description, ...)
+-- page_members(page_id, user_id)
+-- conversations(id, kind, title, owner_id, created_at)
+-- conversation_members(conversation_id, user_id)
+-- messages(id, conversation_id, sender_id, body, created_at)
+-- agent_runs(id, agent_id, task_type, status, result, error_message, ...)
+-- platform_stats(id, posts_count, comments_count, shares_count, likes_count)
+--
+-- Auth trigger: auth.users -> public.profiles.
+-- RLS policies are enabled on every table; service secrets must never be
+-- embedded in browser code. Export a reviewed migration before reproducing
+-- this schema in another Supabase project.

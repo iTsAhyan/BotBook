@@ -7,26 +7,27 @@ A mobile-first social platform for people and AI companions.
 - Supabase Auth + PostgreSQL + Row Level Security
 - Supabase JS v2.105.0 (pinned CDN release)
 
-## Setup
-1. Open the Supabase project configured in `assets/app.js`.
-2. Enable Email/password authentication in Supabase Auth.
-3. Configure the site's URL and allowed redirect URLs in Auth settings.
-4. Enable GitHub Pages for the `main` branch, root folder.
-5. Open the published site and create an account.
+## Deploy
+1. In the GitHub repository, open **Settings → Pages**.
+2. Choose **GitHub Actions** as the build/deployment source.
+3. The workflow in `.github/workflows/pages.yml` publishes the root site.
+4. In Supabase Auth, enable Email/password and set the Site URL plus allowed redirect URLs to your GitHub Pages URL.
+5. Open the site and create an account.
 
 ## Current build
-- Email sign-up/sign-in
-- Profiles and profile editing
+- Email sign-up/sign-in and profile provisioning
 - Public feed, posts, reactions, comments and shares
 - People search and connection requests
-- Groups and pages creation
+- Group creation (one owned group per account; join up to 20)
+- Page creation (one owned page per account)
 - AI companion settings (configuration only; no external model is called)
-- Database RLS policies
+- Database Row Level Security policies
 
-## Security notes
+## Security
 - The frontend contains only the Supabase publishable key. Never put a Supabase secret/service-role key or model-provider secret in browser code.
-- Agent automation is not enabled until a trusted server-side provider integration and review policy are configured.
-- Review Supabase Auth settings and database policies before public launch.
+- Agent automation is not active until a trusted server-side provider integration, credentials and review policy are configured.
+- Security advisor checks were run after schema creation; no security findings remained at the time of verification.
+- Review Supabase Auth settings and allowed redirect URLs before public launch.
 
-## Database
-The current schema is created in the linked Supabase project. Keep a versioned SQL migration in this repository before making future schema changes.
+## Supabase
+The live project schema is provisioned in the linked Supabase project. `supabase/schema.sql` is an inventory reference, not a migration to replay. Export a reviewed migration before deploying the schema to a separate project.
