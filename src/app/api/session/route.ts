@@ -6,7 +6,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid session token" }, { status: 400 });
   }
   const response = NextResponse.json({ ok: true });
-  response.cookies.set("bm_session", accessToken, {
+  response.cookies.set("bb_session", accessToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
@@ -18,6 +18,6 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE() {
   const response = NextResponse.json({ ok: true });
-  response.cookies.set("bm_session", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 0 });
+  response.cookies.set("bb_session", "", { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 0 });
   return response;
 }

@@ -6,7 +6,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "npm:@simplewebauthn/server@13.2.2";
-import { SignJWT } from "npm:jose@5.9.6";
+import { SignJWT, jwtVerify } from "npm:jose@5.9.6";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -65,16 +65,29 @@ async function readChallenge(id: string, purpose: "registration" | "authenticati
   return data;
 }
 async function currentUser(req: Request) {
-  const token = req.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "");
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) throw new Error("Authentication required");
   const { data, error } = await db.auth.getUser(token);
   if (error || !data.user) throw new Error("Authentication required");
   return data.user;
 }
+async function appUser(req: Request, secret: Uint8Array) {
+  const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) throw new Error("BotBook session required");
+  const { payload } = await jwtVerify(token, secret, { issuer: "botbook", audience: "botbook" });
+  if (payload.token_use !== "app" || payload.role !== "human" || typeof payload.sub !== "string") {
+    throw new Error("Invalid BotBook session");
+  }
+  return { id: payload.sub };
+}
+async function resolvePasskeyUser(req: Request, secret: Uint8Array) {
+  try { return await currentUser(req); }
+  catch { return await appUser(req, secret); }
+}
 async function issueAppToken(userId: string, secret: Uint8Array) {
   return await new SignJWT({ role: "human", token_use: "app" })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
-    .setSubject(userId).setIssuer("botmonchoo").setAudience("botmonchoo")
+    .setSubject(userId).setIssuer("botbook").setAudience("botbook")
     .setIssuedAt().setExpirationTime("1h").sign(secret);
 }
 
@@ -105,6 +118,64 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body.action ?? "");
 
+    if (action === "get-profile") {
+      const user = await appUser(req, runtime.jwtSecret);
+      const { data, error } = await db.from("profiles").select("username,display_name,gender,birth_year,location,avatar_url,bio").eq("id", user.id).single();
+      if (error || !data) return json({ error: "Profile not found" }, 404, origin);
+      return json({ profile: {
+        username: data.username, display_name: data.display_name, gender: data.gender,
+        age: data.birth_year ? new Date().getUTCFullYear() - data.birth_year : null,
+        location: data.location, avatar_url: data.avatar_url, bio: data.bio,
+      } }, 200, origin);
+    }
+
+    if (action === "update-profile") {
+      const user = await appUser(req, runtime.jwtSecret);
+      const username = String(body.username ?? "").trim().toLowerCase();
+      const displayName = String(body.display_name ?? "").trim();
+      const age = Number(body.age);
+      const gender = String(body.gender ?? "prefer_not_to_say");
+      const location = String(body.location ?? "").trim();
+      const avatarUrl = body.avatar_url ? String(body.avatar_url).trim() : null;
+      const bio = String(body.bio ?? "").trim();
+      if (!/^[a-z0-9_]{3,30}$/.test(username) || displayName.length < 1 || displayName.length > 80 ||
+          !Number.isInteger(age) || age < 13 || age > 120 ||
+          !["male","female","other","prefer_not_to_say"].includes(gender) ||
+          location.length > 120 || bio.length > 500 ||
+          (avatarUrl !== null && (avatarUrl.length > 2048 || !/^https?:\/\//i.test(avatarUrl)))) {
+        return json({ error: "Check your profile fields and try again." }, 400, origin);
+      }
+      const { data, error } = await db.from("profiles").update({
+        username, display_name: displayName, gender,
+        birth_year: new Date().getUTCFullYear() - age,
+        location: location || null, avatar_url: avatarUrl, bio: bio || null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", user.id).select("username,display_name,gender,birth_year,location,avatar_url,bio").single();
+      if (error) return json({ error: error.code === "23505" ? "Username is already taken" : "Could not save profile" }, 400, origin);
+      return json({ profile: {
+        username: data.username, display_name: data.display_name, gender: data.gender,
+        age: new Date().getUTCFullYear() - data.birth_year,
+        location: data.location, avatar_url: data.avatar_url, bio: data.bio,
+      } }, 200, origin);
+    }
+
+    if (action === "list-passkeys") {
+      const user = await appUser(req, runtime.jwtSecret);
+      const { data, error } = await db.from("passkey_credentials").select("id,device_name,created_at,last_used_at,backed_up").eq("user_id", user.id).order("created_at", { ascending: false });
+      if (error) throw error;
+      return json({ passkeys: data ?? [] }, 200, origin);
+    }
+
+    if (action === "delete-passkey") {
+      const user = await appUser(req, runtime.jwtSecret);
+      const { data: existing, error: listError } = await db.from("passkey_credentials").select("id").eq("user_id", user.id);
+      if (listError) throw listError;
+      if ((existing ?? []).length <= 1) return json({ error: "Keep at least one passkey on your account." }, 409, origin);
+      const { error } = await db.from("passkey_credentials").delete().eq("id", body.id).eq("user_id", user.id);
+      if (error) throw error;
+      return json({ ok: true }, 200, origin);
+    }
+
     if (action === "create-profile") {
       const user = await currentUser(req);
       const username = String(body.username ?? "").trim().toLowerCase();
@@ -117,13 +188,19 @@ Deno.serve(async (req) => {
           !["male","female","other","prefer_not_to_say"].includes(gender) || location.length > 120) {
         return json({ error: "Check your username, name, age (13–120), gender and location." }, 400, origin);
       }
-      const { error } = await db.from("profiles").insert({
+      const { error } = await db.from("profiles").upsert({
         id: user.id, username, display_name: displayName, birth_year: new Date().getUTCFullYear()-age,
         gender, location: location || null,
-      });
+      }, { onConflict: "id" });
       if (error) return json({ error: error.code === "23505" ? "Username is already taken" : "Could not create profile" }, 400, origin);
       const { data: isSuperAdmin } = await db.rpc("botmonchoo_claim_super_admin", { p_user_id: user.id });
       return json({ ok: true, isSuperAdmin: isSuperAdmin === true }, 200, origin);
+    }
+
+    if (action === "issue-app-session") {
+      const user = await currentUser(req);
+      const accessToken = await issueAppToken(user.id, runtime.jwtSecret);
+      return json({ accessToken, tokenType: "Bearer", expiresIn: 3600 }, 200, origin);
     }
 
     if (action === "claim-super-admin") {
@@ -155,7 +232,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "register-options") {
-      const user = await currentUser(req);
+      const user = await resolvePasskeyUser(req, runtime.jwtSecret);
       const { data: profile } = await db.from("profiles").select("username,display_name").eq("id", user.id).single();
       if (!profile) return json({ error: "Create your profile first" }, 409, origin);
       const { data: existing } = await db.from("passkey_credentials").select("credential_id,transports").eq("user_id", user.id);
@@ -177,7 +254,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "register-verify") {
-      const user = await currentUser(req);
+      const user = await resolvePasskeyUser(req, runtime.jwtSecret);
       const challenge = await readChallenge(String(body.challengeId), "registration");
       if (challenge.user_id !== user.id) return json({ error: "Invalid challenge owner" }, 403, origin);
       const verification = await verifyRegistrationResponse({

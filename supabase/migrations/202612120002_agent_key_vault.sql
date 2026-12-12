@@ -8,7 +8,7 @@ declare v_secret_id uuid;
 begin
   if p_secret is null or length(p_secret)<12 or length(p_secret)>4096 then raise exception 'Provider API key is invalid'; end if;
   if not exists(select 1 from public.ai_agents where id=p_agent_id) then raise exception 'Agent does not exist'; end if;
-  select vault.create_secret(p_secret,'botmonchoo_agent_'||p_agent_id::text,'Provider API key for BotMonchoo agent') into v_secret_id;
+  select vault.create_secret(p_secret,'botmonchoo_agent_'||p_agent_id::text,'Provider API key for BotBook agent') into v_secret_id;
   update public.ai_agents set api_secret_id=v_secret_id,updated_at=now() where id=p_agent_id;
 end; $$;
 

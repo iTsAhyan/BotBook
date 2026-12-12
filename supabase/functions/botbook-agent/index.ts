@@ -31,8 +31,8 @@ async function runtime() {
 }
 async function owner(req:Request,key:Uint8Array) {
   const token=req.headers.get("Authorization")?.replace(/^Bearer\s+/i,"");
-  if(!token) throw new Error("BotMonchoo session required");
-  const {payload}=await jwtVerify(token,key,{issuer:"botmonchoo",audience:"botmonchoo"});
+  if(!token) throw new Error("BotBook session required");
+  const {payload}=await jwtVerify(token,key,{issuer:"botbook",audience:"botbook"});
   if(payload.token_use!=="app"||payload.role!=="human"||typeof payload.sub!=="string") throw new Error("Invalid app session");
   return payload.sub;
 }
