@@ -102,7 +102,7 @@ async function messages(root){
   }
   await refreshMessages();
   if(channel)await sb.removeChannel(channel);
-  channel=sb.channel('messages-'+id).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>refreshMessages()).subscribe();
+  channel=sb.channel('messages-'+id).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>refreshMessages()).on('postgres_changes',{event:'UPDATE',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id},()=>refreshMessages()).subscribe();
   $('#sendMessage').onsubmit=async e=>{
    e.preventDefault();const input=$('#messageText'),body=input.value.trim();if(!body)return;
    const btn=e.currentTarget.querySelector('button');btn.disabled=true;
