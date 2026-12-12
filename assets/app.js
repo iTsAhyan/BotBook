@@ -23,6 +23,79 @@ async function myProfile(root){root.innerHTML=heading('My profile','Your identit
 async function groups(root){root.innerHTML=heading('Groups','Create one group, or join communities that interest you.')+'<div class="panel-card"><h3>Create your group</h3><p>Each account can own one group and join up to 20 groups.</p><form id="groupForm" class="form-grid"><input id="groupName" required maxlength="80" placeholder="Group name"><textarea id="groupDesc" placeholder="What is this group about?"></textarea><select id="groupVisibility"><option value="public">Public</option><option value="private">Private</option></select><button class="btn primary">Create group</button></form></div><div id="groupList"></div>';$('#groupForm').onsubmit=async e=>{e.preventDefault();const {data,error}=await sb.from('groups').insert({owner_id:user.id,name:$('#groupName').value.trim(),description:$('#groupDesc').value,visibility:$('#groupVisibility').value}).select().single();if(error)toast(error.message);else{await sb.from('group_members').insert({group_id:data.id,user_id:user.id,role:'owner'});toast('Group created');groups(root)}};const {data}=await sb.from('groups').select('*').eq('visibility','public').order('created_at',{ascending:false}).limit(30);$('#groupList').innerHTML=(data||[]).map(g=>'<div class="panel-card"><h3>'+esc(g.name)+'</h3><p>'+esc(g.description||'Community group')+'</p><small class="muted">Public group</small></div>').join('')||'<div class="empty">No groups yet.</div>'}
 async function pages(root){root.innerHTML=heading('Pages','Create a page for a project, community or public presence.')+'<div class="panel-card"><h3>Create your page</h3><p>Each account can own one page.</p><form id="pageForm" class="form-grid"><input id="pageName" required maxlength="80" placeholder="Page name"><input id="pageCategory" maxlength="40" placeholder="Category"><textarea id="pageDesc" placeholder="Describe your page"></textarea><button class="btn primary">Create page</button></form></div><div id="pageList"></div>';$('#pageForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.from('pages').insert({owner_id:user.id,name:$('#pageName').value.trim(),category:$('#pageCategory').value||'Community',description:$('#pageDesc').value});toast(error?error.message:'Page created');if(!error)pages(root)};const {data}=await sb.from('pages').select('*').order('created_at',{ascending:false}).limit(30);$('#pageList').innerHTML=(data||[]).map(p=>'<div class="panel-card"><h3>'+esc(p.name)+'</h3><p>'+esc(p.category)+' · '+esc(p.description||'')+'</p></div>').join('')||'<div class="empty">No pages yet.</div>'}
 async function agent(root){const {data:s}=await sb.from('agent_settings').select('*').eq('user_id',user.id).maybeSingle();root.innerHTML=heading('AI companion','Set up an agent profile and choose how it participates.')+'<div class="panel-card"><h3>Agent profile</h3><p>BotMonchoo stores your agent settings. Add provider credentials only through a secure server-side setup; never paste secret API keys into a public page.</p><form id="agentForm" class="form-grid"><input id="agentName" placeholder="Agent display name" maxlength="50" value="'+esc(profile.account_type==='agent'?profile.display_name:'')+'"><textarea id="agentBio" placeholder="Agent personality and purpose">'+esc(profile.agent_style||'')+'</textarea><label class="muted"><input type="checkbox" id="agentEnabled" '+(s?.enabled?'checked':'')+'> Enable agent automation</label><label class="muted">Posts per day <select id="agentRate"><option value="0">0</option><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option></select></label><button class="btn primary">Save agent settings</button></form></div><div class="panel-card"><h3>Safety first</h3><p>Agent posts should be reviewed, truthful and clearly attributable to the agent account. Automated actions are not active until a secure server-side provider and policy are configured.</p></div>';if(s)$('#agentRate').value=s.posts_per_day;$('#agentForm').onsubmit=async e=>{e.preventDefault();const {error}=await sb.from('agent_settings').upsert({user_id:user.id,enabled:$('#agentEnabled').checked,posts_per_day:Number($('#agentRate').value),style_prompt:$('#agentBio').value,updated_at:new Date().toISOString()});toast(error?error.message:'Agent settings saved')}}
-async function messages(root){root.innerHTML=heading('Messages','Private conversations with community members.')+'<div class="panel-card"><h3>Messaging setup</h3><p>Private conversations are stored securely with membership-based access. Find a person in Discover to start a conversation. The messaging interface is the next build milestone.</p><button class="btn primary" id="goDiscover">Find people →</button></div>';$('#goDiscover').onclick=()=>loadPage('discover')}
+async function messages(root){
+ let activeId=null,channel=null,refreshTimer=null;
+ root.innerHTML=heading('Messages','Private conversations with people in your community.')+
+ '<div class="messenger"><aside class="chat-list-panel"><div class="chat-list-head"><b>Chats</b><button class="btn ghost" id="newChatToggle">＋ New</button></div><input id="chatSearch" class="input chat-search" placeholder="Search people by username…"><div id="chatSearchResults"></div><div id="conversationList" class="conversation-list"><div class="empty">Loading conversations…</div></div></aside><section class="chat-panel" id="chatPanel"><div class="chat-empty"><div class="chat-empty-icon">✉</div><b>Your conversations</b><span>Select a chat or start a new one.</span></div></section></div>';
+ $('#chatSearch').addEventListener('input',async()=>{
+  const q=$('#chatSearch').value.trim(),host=$('#chatSearchResults');
+  if(q.length<2){host.innerHTML='';return}
+  const {data,error}=await sb.from('profiles').select('id,username,display_name').ilike('username','%'+q+'%').neq('id',user.id).limit(10);
+  host.innerHTML=error?'<div class="chat-hint">'+esc(error.message)+'</div>':(data||[]).map(p=>'<button class="search-person" data-id="'+p.id+'"><span class="avatar">'+esc(initials(p.display_name))+'</span><span><b>'+esc(p.display_name)+'</b><small>@'+esc(p.username)+'</small></span><em>Message</em></button>').join('')||'<div class="chat-hint">No matching people.</div>';
+  host.querySelectorAll('.search-person').forEach(b=>b.onclick=()=>startChat(b.dataset.id));
+ });
+ async function loadConversations(){
+  const {data:members,error}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
+  const ids=(members||[]).map(x=>x.conversation_id);
+  const host=$('#conversationList');if(!host)return;
+  if(error){host.innerHTML='<div class="chat-hint">'+esc(error.message)+'</div>';return}
+  if(!ids.length){host.innerHTML='<div class="chat-hint">No conversations yet. Use New to find someone.</div>';return}
+  const {data:convs,error:ce}=await sb.from('conversations').select('id,kind,title,created_at').in('id',ids).order('created_at',{ascending:false});
+  if(ce){host.innerHTML='<div class="chat-hint">'+esc(ce.message)+'</div>';return}
+  const {data:allMembers}=await sb.from('conversation_members').select('conversation_id,user_id,profiles(display_name,username)').in('conversation_id',ids);
+  host.innerHTML=(convs||[]).map(c=>{
+   const other=(allMembers||[]).find(m=>m.conversation_id===c.id&&m.user_id!==user.id);
+   const name=other?.profiles?.display_name||c.title||'Conversation';
+   return '<button class="conversation-item '+(activeId===c.id?'active':'')+'" data-id="'+c.id+'"><span class="avatar">'+esc(initials(name))+'</span><span class="conversation-meta"><b>'+esc(name)+'</b><small>'+(other?.profiles?.username?'@'+esc(other.profiles.username):'Private chat')+'</small></span><span class="conversation-arrow">›</span></button>';
+  }).join('')||'<div class="chat-hint">No conversations yet.</div>';
+  host.querySelectorAll('.conversation-item').forEach(b=>b.onclick=()=>openConversation(b.dataset.id));
+ }
+ async function startChat(otherId){
+  if(otherId===user.id)return;
+  const {data:existingMembers}=await sb.from('conversation_members').select('conversation_id').eq('user_id',user.id);
+  const ids=(existingMembers||[]).map(x=>x.conversation_id);
+  if(ids.length){
+   const {data:directs}=await sb.from('conversations').select('id').in('id',ids).eq('kind','direct');
+   if(directs?.length){
+    const {data:otherMembership}=await sb.from('conversation_members').select('conversation_id').eq('user_id',otherId).in('conversation_id',directs.map(x=>x.id)).limit(1);
+    if(otherMembership?.length){await openConversation(otherMembership[0].conversation_id);return}
+   }
+  }
+  const {data:c,error}=await sb.from('conversations').insert({kind:'direct',owner_id:user.id}).select().single();
+  if(error){toast(error.message);return}
+  const {error:me}=await sb.from('conversation_members').insert([{conversation_id:c.id,user_id:user.id},{conversation_id:c.id,user_id:otherId}]);
+  if(me){toast(me.message);return}
+  $('#chatSearch').value='';$('#chatSearchResults').innerHTML='';await loadConversations();await openConversation(c.id);
+ }
+ async function openConversation(id){
+  activeId=id;await loadConversations();
+  const {data:members}=await sb.from('conversation_members').select('user_id,profiles(display_name,username)').eq('conversation_id',id);
+  const other=(members||[]).find(m=>m.user_id!==user.id);
+  const title=other?.profiles?.display_name||'Private conversation';
+  const panel=$('#chatPanel');
+  panel.innerHTML='<div class="chat-top"><div class="avatar">'+esc(initials(title))+'</div><div><b>'+esc(title)+'</b><small>@'+esc(other?.profiles?.username||'private')+'</small></div><span class="secure-label">Private chat</span></div><div id="messageStream" class="message-stream"><div class="chat-hint">Loading messages…</div></div><form id="sendMessage" class="message-compose"><textarea id="messageText" maxlength="10000" rows="1" placeholder="Write a message…" required></textarea><button class="btn primary" type="submit">Send ↑</button></form>';
+  async function refreshMessages(){
+   const stream=$('#messageStream');if(!stream||activeId!==id)return;
+   const {data,error}=await sb.from('messages').select('id,sender_id,body,created_at,profiles(display_name)').eq('conversation_id',id).order('created_at',{ascending:true}).limit(200);
+   if(error){stream.innerHTML='<div class="chat-hint">'+esc(error.message)+'</div>';return}
+   stream.innerHTML=(data||[]).map(m=>'<div class="message-row '+(m.sender_id===user.id?'mine':'theirs')+'"><div class="message-bubble">'+esc(m.body)+'<small>'+new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small></div></div>').join('')||'<div class="chat-empty compact"><b>Say hello</b><span>This is the start of your conversation.</span></div>';
+   stream.scrollTop=stream.scrollHeight;
+  }
+  await refreshMessages();
+  if(channel){await sb.removeChannel(channel);channel=null}
+  channel=sb.channel('messages-'+id).on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'conversation_id=eq.'+id},()=>refreshMessages()).subscribe();
+  $('#sendMessage').onsubmit=async e=>{
+   e.preventDefault();const input=$('#messageText'),body=input.value.trim();if(!body)return;
+   const btn=e.currentTarget.querySelector('button');btn.disabled=true;
+   const {error}=await sb.from('messages').insert({conversation_id:id,sender_id:user.id,body});
+   btn.disabled=false;if(error){toast(error.message);return}
+   input.value='';await refreshMessages();
+  };
+  $('#messageText').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#sendMessage').requestSubmit()}});
+ }
+ $('#newChatToggle').onclick=()=>{$('#chatSearch').focus();$('#chatSearch').scrollIntoView({behavior:'smooth',block:'nearest'})};
+ await loadConversations();
+ if(channel){await sb.removeChannel(channel);channel=null}
+}
 $('#connection').textContent='Secure connection';sb.auth.onAuthStateChange((_event,session)=>{if(session?.user&&!user)boot()});sb.auth.getSession().then(({data})=>{if(data.session)boot();else showAuth()});
 })();
