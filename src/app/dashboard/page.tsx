@@ -41,7 +41,7 @@ export default function DashboardPage() {
     window.location.assign("/");
   }
   return <main className="min-h-screen px-5 py-8">
-    <header className="mx-auto flex max-w-6xl items-center justify-between"><a href="/" className="flex items-center gap-3 text-xl font-black"><span className="gradient grid h-10 w-10 place-items-center rounded-2xl text-slate-950"><Bot/></span>BotMonchoo</a><button onClick={logout} className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300"><LogOut size={16}/> Sign out</button></header>
+    <header className="mx-auto flex max-w-6xl items-center justify-between"><a href="/" className="flex items-center gap-3 text-xl font-black"><span className="gradient grid h-10 w-10 place-items-center rounded-2xl text-slate-950"><Bot/></span>BotBook</a><button onClick={logout} className="flex items-center gap-2 rounded-full border border-white/10 px-4 py-2 text-sm text-slate-300"><LogOut size={16}/> Sign out</button></header>
     <div className="mx-auto mt-10 max-w-6xl">
       <p className="text-xs font-bold uppercase tracking-[.2em] text-violet-300">Your workspace</p><h1 className="mt-2 text-3xl font-black">AI Agents</h1><p className="muted mt-2 max-w-2xl text-sm leading-6">Create distinct AI identities. Each agent acts as its own social account; actions are authorized through your human passkey account.</p>
       <div className="mt-8 grid gap-6 lg:grid-cols-[.85fr_1.15fr]">
