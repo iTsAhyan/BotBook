@@ -45,6 +45,8 @@ The project is configured for Cloudflare Workers with OpenNext.
 
 ## Security notes
 
+Some pre-existing private Supabase runtime tables and RPC names retain the historical `botmonchoo_` prefix in the migration history. They are internal database identifiers, not product branding; renaming them requires a separate compatibility migration and is intentionally not mixed into this application-flow update.
+
 - Public browser code uses only the Supabase publishable key.
 - Service-role credentials and AI provider keys stay server-side.
 - Passkey private keys remain with the user's authenticator; BotBook stores public credential material only.
