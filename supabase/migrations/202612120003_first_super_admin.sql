@@ -1,4 +1,4 @@
--- Configure a single, verified email as the first Super Admin.
+-- BotBook: configure a single, verified email as the first Super Admin.
 alter table public.botmonchoo_runtime_config add column if not exists bootstrap_admin_email text;
 
 create or replace function private.claim_botmonchoo_super_admin(p_user_id uuid)
