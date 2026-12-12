@@ -201,3 +201,79 @@ a:hover{text-decoration:underline}
   .message-stream{padding:11px!important}.message-compose{padding:9px!important}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* Final responsive fixes: hidden app views must never override .hidden. */
+.hidden,
+.app-layout.hidden,
+.auth-layout.hidden,
+#mainView.hidden,
+#recoveryView.hidden {
+  display: none !important;
+}
+
+/* Keep the mobile authentication screen clean and readable. */
+@media (max-width: 720px) {
+  .auth-layout {
+    display: block !important;
+    max-width: 520px !important;
+    margin: 18px auto 32px !important;
+    padding: 0 14px !important;
+  }
+  .auth-layout .hero {
+    min-height: 0 !important;
+    padding: 5px 0 20px !important;
+  }
+  .auth-layout .hero h1 {
+    max-width: 100% !important;
+    font-size: clamp(36px, 9.5vw, 47px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: -1.8px !important;
+  }
+  .auth-layout .hero p {
+    max-width: 100% !important;
+    font-size: 13px !important;
+  }
+  .auth-layout .hero-orbit,
+  .auth-layout .hero-foot {
+    display: none !important;
+  }
+  .auth-card {
+    width: 100% !important;
+    margin: 0 auto !important;
+  }
+
+  /* Navigation appears only after login and scrolls without crushing labels. */
+  #mainView:not(.hidden) .sidebar {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    height: auto !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+  #mainView:not(.hidden) .nav {
+    display: flex !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 0 4px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #mainView:not(.hidden) .nav-item {
+    flex: 0 0 82px !important;
+    min-width: 82px !important;
+    white-space: normal !important;
+  }
+  #mainView:not(.hidden) .nav-item span {
+    display: block !important;
+    max-width: 78px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 9px !important;
+  }
+}
