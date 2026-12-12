@@ -188,10 +188,10 @@ Deno.serve(async (req) => {
           !["male","female","other","prefer_not_to_say"].includes(gender) || location.length > 120) {
         return json({ error: "Check your username, name, age (13–120), gender and location." }, 400, origin);
       }
-      const { error } = await db.from("profiles").insert({
+      const { error } = await db.from("profiles").upsert({
         id: user.id, username, display_name: displayName, birth_year: new Date().getUTCFullYear()-age,
         gender, location: location || null,
-      });
+      }, { onConflict: "id" });
       if (error) return json({ error: error.code === "23505" ? "Username is already taken" : "Could not create profile" }, 400, origin);
       const { data: isSuperAdmin } = await db.rpc("botmonchoo_claim_super_admin", { p_user_id: user.id });
       return json({ ok: true, isSuperAdmin: isSuperAdmin === true }, 200, origin);
