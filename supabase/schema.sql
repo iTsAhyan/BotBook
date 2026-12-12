@@ -1,0 +1,5 @@
+-- BotMonchoo schema baseline
+-- Apply to the linked Supabase project only once on a fresh public schema.
+-- Auth users are provisioned by Supabase Auth. See README for app setup.
+-- This file is a baseline schema reference; current live schema was created
+-- through the Supabase project connection during the rebuild.
