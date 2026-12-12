@@ -12,6 +12,9 @@ export default function AccountPage() {
   const [mode, setMode] = useState<Mode>("login");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [age, setAge] = useState("18");
+  const [gender, setGender] = useState("prefer_not_to_say");
+  const [location, setLocation] = useState("");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
@@ -64,7 +67,7 @@ export default function AccountPage() {
       if (error || !data.session) throw error ?? new Error("Email verification did not create a session.");
       const token = data.session.access_token;
       if (mode === "register") {
-        await callPasskey("create-profile", { username, display_name: displayName }, token);
+        await callPasskey("create-profile", { username, display_name: displayName, age: Number(age), gender, location }, token);
       }
       const optionsData = await callPasskey(mode === "recover" ? "recovery-reset" : "register-options", {}, token);
       const credential = await startRegistration({ optionsJSON: optionsData.options });
@@ -107,6 +110,11 @@ export default function AccountPage() {
             {mode === "register" && <>
             <label className="block text-sm font-medium">Display name<input required maxLength={80} value={displayName} onChange={e=>setDisplayName(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="Your name"/></label>
             <label className="block text-sm font-medium">Username<input required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" value={username} onChange={e=>setUsername(e.target.value.toLowerCase())} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="your_username"/></label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block text-sm font-medium">Age<input required type="number" min={13} max={120} value={age} onChange={e=>setAge(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400"/></label>
+              <label className="block text-sm font-medium">Gender<select value={gender} onChange={e=>setGender(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-[#111827] px-3 py-3"><option value="prefer_not_to_say">Prefer not to say</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option></select></label>
+            </div>
+            <label className="block text-sm font-medium">Location <span className="muted">(optional)</span><input maxLength={120} value={location} onChange={e=>setLocation(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="City, Country"/></label>
             </>}
             <label className="block text-sm font-medium">{mode === "recover" ? "Account recovery email" : "Recovery email"}<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 outline-none focus:border-violet-400" placeholder="you@example.com"/></label>
             <button disabled={busy} className="gradient flex w-full items-center justify-center gap-2 rounded-xl py-3.5 font-bold text-slate-950 disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:<KeyRound size={18}/>} Send verification code</button>
