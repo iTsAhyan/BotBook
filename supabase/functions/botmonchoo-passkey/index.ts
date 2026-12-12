@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
         authenticatorSelection: { residentKey: "preferred", userVerification: "required" },
       });
       const challengeId = await addChallenge(user.id, "registration", options.challenge);
-      return json({ options, challengeId }, 200, origin);
+      return json({ options, challengeId, username: profile.username }, 200, origin);
     }
 
     if (action === "register-options") {
