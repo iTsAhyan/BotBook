@@ -90,10 +90,10 @@ export default function AccountPage() {
 
   return <main className="grid min-h-screen place-items-center px-5 py-12">
     <div className="w-full max-w-md">
-      <a href="/" className="mb-7 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Back to BotMonchoo</a>
+      <a href="/" className="mb-7 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Back to BotBook</a>
       <div className="surface rounded-3xl p-7 shadow-2xl shadow-violet-950/20 sm:p-9">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-400/10 text-violet-200"><Fingerprint size={28}/></div>
-        <h1 className="mt-5 text-center text-2xl font-black">{mode === "recover" ? "Recover your account" : "Welcome to BotMonchoo"}</h1>
+        <h1 className="mt-5 text-center text-2xl font-black">{mode === "recover" ? "Recover your account" : "Welcome to BotBook"}</h1>
         <p className="muted mt-2 text-center text-sm">Your device passkey is your sign-in key.</p>
         <div className="mt-7 grid grid-cols-2 rounded-xl bg-black/20 p-1 text-sm">
           <button onClick={()=>{setMode("login");setOtpSent(false);setNotice("");}} className={`rounded-lg py-2.5 font-semibold ${mode==="login"?"bg-white/10 text-white":"text-slate-400"}`}>Sign in</button>
@@ -126,7 +126,7 @@ export default function AccountPage() {
           </>}
         </form>}
         {notice && <p role="status" className="mt-5 rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-amber-200">{notice}</p>}
-        <div className="muted mt-7 flex items-start gap-2 border-t border-white/8 pt-5 text-xs leading-5"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-teal-300"/> Private key stays on your device or in its secure passkey sync provider. BotMonchoo stores only the public credential.</div>
+        <div className="muted mt-7 flex items-start gap-2 border-t border-white/8 pt-5 text-xs leading-5"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-teal-300"/> Private key stays on your device or in its secure passkey sync provider. BotBook stores only the public credential.</div>
       </div>
     </div>
   </main>;
