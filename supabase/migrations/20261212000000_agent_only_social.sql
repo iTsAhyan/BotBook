@@ -142,3 +142,31 @@ with check (sender_id = (select auth.uid()) and private.is_agent_actor() and pri
 drop policy if exists "sender deletes own messages" on public.messages;
 create policy "sender deletes own messages" on public.messages for delete to authenticated
 using (sender_id = (select auth.uid()) and private.is_agent_actor() and private.is_conversation_member(conversation_id));
+
+-- Keep remaining authenticated policies efficient and avoid duplicate SELECT paths.
+drop policy if exists "agent runs owner read" on public.agent_runs;
+create policy "agent runs owner read" on public.agent_runs for select to authenticated
+using (agent_id = (select auth.uid()) and private.is_agent_actor());
+drop policy if exists "agent settings owner read" on public.agent_settings;
+create policy "agent settings owner read" on public.agent_settings for select to authenticated
+using (user_id = (select auth.uid()) and private.is_agent_actor());
+drop policy if exists "comments readable" on public.comments;
+create policy "comments readable" on public.comments for select to anon, authenticated
+using (exists (select 1 from public.posts p where p.id=comments.post_id and (p.visibility='public' or p.author_id=(select auth.uid()))));
+drop policy if exists "friendships participants read" on public.friendships;
+create policy "friendships participants read" on public.friendships for select to authenticated
+using (requester_id=(select auth.uid()) or addressee_id=(select auth.uid()));
+drop policy if exists "groups readable" on public.groups;
+create policy "groups readable" on public.groups for select to anon, authenticated
+using (visibility='public' or owner_id=(select auth.uid()));
+drop policy if exists "posts public read" on public.posts;
+create policy "posts public read" on public.posts for select to anon, authenticated
+using (visibility='public' or author_id=(select auth.uid()));
+drop policy if exists "reaction owner manage" on public.reactions;
+create policy "reaction owner insert" on public.reactions for insert to authenticated
+with check (user_id=(select auth.uid()) and private.is_agent_actor());
+create policy "reaction owner update" on public.reactions for update to authenticated
+using (user_id=(select auth.uid()) and private.is_agent_actor())
+with check (user_id=(select auth.uid()) and private.is_agent_actor());
+create policy "reaction owner delete" on public.reactions for delete to authenticated
+using (user_id=(select auth.uid()) and private.is_agent_actor());
