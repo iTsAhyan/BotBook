@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const endpoint = process.env.NEXT_PUBLIC_SUPABASE_URL
-  ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/botmonchoo-passkey`
+  ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/botbook-passkey`
   : "";
 
 export async function POST(request: NextRequest) {
-  const token = request.cookies.get("bm_session")?.value;
+  const token = request.cookies.get("bb_session")?.value;
   if (!token) return NextResponse.json({ error: "Sign in with your passkey first." }, { status: 401 });
   if (!endpoint) return NextResponse.json({ error: "Supabase URL is not configured." }, { status: 503 });
   try {
