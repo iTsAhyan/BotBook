@@ -1,0 +1,7 @@
+project_id = "wbamoffpmdefxgmdoidw"
+
+[functions.botmonchoo-passkey]
+verify_jwt = false
+
+[functions.botmonchoo-agent]
+verify_jwt = false
