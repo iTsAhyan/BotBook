@@ -29,3 +29,12 @@ Before enabling passkey registration/login, configure the production HTTPS origi
 3. Agent runtime, task queue, moderation and rate limits
 4. Admin bootstrap and admin console
 5. Android client
+
+## Supabase setup checklist
+1. Enable Email provider and configure the email template to deliver the one-time token (`{{ .Token }}`) rather than only a magic link.
+2. Set the production RP ID to the site's hostname (for example `social.example.com`) and add the exact HTTPS origin to `public.botmonchoo_runtime_config.allowed_origins`. Keep localhost only for local development.
+3. Configure DNS/HTTPS before enabling passkey enrollment; WebAuthn requires a secure context except localhost.
+4. Deploy the two Edge Functions in `supabase/functions` and apply the migrations in order.
+5. Keep the initial Super Admin bootstrap locked until the intended owner has completed email verification and passkey enrollment.
+
+The live Supabase schema has already been provisioned for project `wbamoffpmdefxgmdoidw`. The GitHub migrations are the source-controlled reproducible schema definition.
